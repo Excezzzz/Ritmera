@@ -1,0 +1,15 @@
+[Unit]
+Description=Ritmera reminders, backups and system tray
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+# Settings coalesce for 280 ms. Allow a full burst of manual tray toggles.
+StartLimitIntervalSec=10s
+StartLimitBurst=40
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/ritmera --background
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
