@@ -5,9 +5,9 @@ Ritmera is a desktop calendar and task planner for organizing events, tasks, and
 
 Plan a week in columns or horizontal rows. Drag across free time to create an event, move it to another day, or stretch it across several days. Keep unscheduled tasks beside the calendar until you find a place for them.
 
-![Ritmera week timeline with tasks and time by group](screenshots/week.png)
+![Ritmera weekly calendar from Monday to Sunday with tasks and time by group](screenshots/columns.png)
 
-[Week in columns](screenshots/columns.png) · [Day and free time](screenshots/day.png)
+[Horizontal timeline](screenshots/week.png) · [Day and free time](screenshots/day.png)
 
 ## Getting started
 

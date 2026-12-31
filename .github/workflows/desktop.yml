@@ -83,7 +83,7 @@ jobs:
           gh release create "$TAG" --verify-tag --title "Ritmera ${TAG#v}" \
             --notes 'Plan your week in columns or rows, schedule tasks by dragging them onto the calendar, and keep notes for each day. Includes local backups and iCalendar import and export.
 
-          ![Ritmera week timeline](https://raw.githubusercontent.com/Excezzzz/Ritmera/'"$TAG"'/screenshots/week.png)
+          ![Ritmera weekly calendar](https://raw.githubusercontent.com/Excezzzz/Ritmera/'"$TAG"'/screenshots/columns.png)
 
           **Downloads**
           - Linux x64 — extract the tar archive and run `./ritmera`. For desktop integration and the background service, see the README.
