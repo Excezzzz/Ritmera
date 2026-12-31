@@ -37,7 +37,7 @@ foreach ($process in Get-Process -Name ritmera -ErrorAction SilentlyContinue) {
 }
 
 if ($Uninstall) {
-    $run = Get-ItemPropertyValue 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name Ritmera -ErrorAction SilentlyContinue
+    $run = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).Ritmera
     if ($run -and $run -ne ('"' + $Executable + '" --login')) { return }
     # History may be unavailable on Windows Server without a desktop session.
     try {

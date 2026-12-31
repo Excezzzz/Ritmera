@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, macos-15, ubuntu-24.04]
+        os: [windows-2022, macos-latest, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -32,11 +32,18 @@ jobs:
         run: |
           cargo build --locked --release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & "../../packaging/windows.ps1"
+      - name: Create Windows installer
+        if: runner.os == 'Windows'
+        run: ./packaging/windows.ps1
+      - name: Install and remove Ritmera
+        if: runner.os == 'Windows'
+        working-directory: apps/desktop
+        run: |
           $dir = "$env:LOCALAPPDATA\Programs\Ritmera"
           $setup = Start-Process -FilePath "$PWD/target/Ritmera-Windows-x64.exe" -ArgumentList /S -PassThru -Wait
           if ($setup.ExitCode -or !(Test-Path "$dir/ritmera.exe")) { throw "Install failed" }
           $remove = Start-Process -FilePath "$dir/Uninstall.exe" -ArgumentList /S -PassThru -Wait
+          for ($i = 0; $i -lt 20 -and (Test-Path $dir); $i++) { Start-Sleep -Milliseconds 500 }
           if ($remove.ExitCode -or (Test-Path $dir)) { throw "Uninstall failed" }
       - name: Bundle macOS app
         if: runner.os == 'macOS'
