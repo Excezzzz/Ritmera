@@ -32,7 +32,7 @@ jobs:
         run: |
           cargo build --locked --release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Compress-Archive -Path target/release/ritmera.exe,../../LICENSE,../../README.md -DestinationPath target/Ritmera-Windows-x64.zip
+          Compress-Archive -Path target/release/ritmera.exe,../../LICENSE,../../README.md,../../screenshots -DestinationPath target/Ritmera-Windows-x64.zip
       - name: Bundle macOS app
         if: runner.os == 'macOS'
         run: ./packaging/macos.sh
@@ -41,7 +41,7 @@ jobs:
         working-directory: apps/desktop
         run: |
           cargo build --locked --release
-          tar -czf target/Ritmera-Linux-x64.tar.gz -C target/release ritmera -C "$GITHUB_WORKSPACE" LICENSE README.md
+          tar -czf target/Ritmera-Linux-x64.tar.gz -C target/release ritmera -C "$GITHUB_WORKSPACE" LICENSE README.md screenshots
       - uses: actions/upload-artifact@v4
         with:
           name: Ritmera-${{ matrix.os }}
@@ -82,6 +82,8 @@ jobs:
         run: |
           gh release create "$TAG" --verify-tag --title "Ritmera ${TAG#v}" \
             --notes 'Plan your week in columns or rows, schedule tasks by dragging them onto the calendar, and keep notes for each day. Includes local backups and iCalendar import and export.
+
+          ![Ritmera week timeline](https://raw.githubusercontent.com/Excezzzz/Ritmera/'"$TAG"'/screenshots/week.png)
 
           **Downloads**
           - Linux x64 — extract the tar archive and run `./ritmera`. For desktop integration and the background service, see the README.
