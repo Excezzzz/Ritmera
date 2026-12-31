@@ -22,6 +22,7 @@ mod preview;
 mod quick;
 mod slots;
 mod theme;
+mod updates;
 
 use calendar::Gesture;
 use chrono::{Datelike, Local, NaiveDate, Timelike};
@@ -474,6 +475,7 @@ struct Planner {
     library: Library,
     prefs: Prefs,
     worker: general::Worker,
+    updates: updates::Status,
     scale: f32,
     scroll: ScrollHandle,
     gesture: Option<Gesture>,
@@ -575,6 +577,7 @@ impl Planner {
             journal: None,
             library: Library::new(w, cx),
             worker: general::Worker::new(&prefs),
+            updates: updates::Status::Idle,
             prefs,
             scale,
             scroll: ScrollHandle::new(),
@@ -596,6 +599,7 @@ impl Planner {
             backend,
             checking: false,
         };
+        s.check_updates(false, cx);
         let owner = cx.weak_entity();
         let handle = w.window_handle();
         let wake = s.root.join("activate");

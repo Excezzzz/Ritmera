@@ -55,12 +55,21 @@ pub(super) fn service(action: &str) -> bool {
 }
 #[cfg(target_os = "linux")]
 fn installed() -> bool {
-    std::env::home_dir().is_some_and(|home| {
-        std::env::current_exe().ok().as_ref() == Some(&home.join(".local/bin/ritmera"))
-    })
+    packaged()
+        || std::env::home_dir().is_some_and(|home| {
+            std::env::current_exe().ok().as_ref() == Some(&home.join(".local/bin/ritmera"))
+        })
+}
+#[cfg(target_os = "linux")]
+fn packaged() -> bool {
+    std::env::current_exe().as_deref().ok() == Some(Path::new("/usr/bin/ritmera"))
 }
 #[cfg(target_os = "linux")]
 pub(super) fn autostart(enable: bool) -> io::Result<()> {
+    // The package owns the XDG entry. --login checks this user's saved preference.
+    if packaged() {
+        return Ok(());
+    }
     let config = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .or_else(|| std::env::home_dir().map(|h| h.join(".config")))
@@ -177,38 +186,23 @@ pub(super) fn notify(title: &str, body: &str) -> bool {
 
 #[cfg(target_os = "macos")]
 pub(super) fn autostart(enable: bool) -> io::Result<()> {
-    let dir = dirs::home_dir()
-        .ok_or(io::ErrorKind::NotFound)?
-        .join("Library/LaunchAgents");
-    let file = dir.join("dev.maltronic.ritmera.plist");
-    if !enable {
-        return remove_startup_file(&file);
+    use objc2_service_management::{SMAppService, SMAppServiceStatus};
+    // The bundle targets macOS 13+. The retained service stays alive for all calls.
+    unsafe {
+        let service = SMAppService::mainAppService();
+        match (enable, service.status()) {
+            (true, SMAppServiceStatus::Enabled) | (false, SMAppServiceStatus::NotRegistered) => {
+                Ok(())
+            }
+            (true, _) => service.registerAndReturnError(),
+            (false, _) => service.unregisterAndReturnError(),
+        }
+        .map_err(|_| io::Error::other("Could not change the login item"))?;
+        if enable && service.status() != SMAppServiceStatus::Enabled {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
     }
-    let exe = std::env::current_exe()?;
-    let path = exe.to_str().ok_or(io::ErrorKind::InvalidInput)?;
-    if path.chars().any(char::is_control) {
-        return Err(io::ErrorKind::InvalidInput.into());
-    }
-    let path = path
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;");
-    fs::create_dir_all(dir)?;
-    let tmp = file.with_extension("tmp");
-    fs::write(
-        &tmp,
-        format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0"><dict>
-<key>Label</key><string>dev.maltronic.ritmera</string>
-<key>ProgramArguments</key><array><string>{path}</string><string>--login</string></array>
-<key>RunAtLoad</key><true/>
-<key>AbandonProcessGroup</key><true/>
-</dict></plist>
-"#
-        ),
-    )?;
-    fs::rename(tmp, file)
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -249,7 +243,7 @@ pub(super) fn notify(title: &str, body: &str) -> bool {
     false
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn remove_startup_file(file: &Path) -> io::Result<()> {
     match fs::remove_file(file) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
@@ -359,11 +353,28 @@ fn run_worker(root: &Path) {
     if conn.execute_batch(CREATE_DELIVERED).is_err() {
         std::process::exit(1)
     }
+    #[cfg(unix)]
+    let executable = std::env::current_exe().ok().and_then(|path| {
+        let metadata = fs::metadata(&path).ok()?;
+        Some((path, metadata))
+    });
     let mut last = None;
     let mut schedule = None;
     let mut version = None;
     let mut lead = None;
     loop {
+        // Stop an orphaned worker on uninstall. Let systemd restart a replaced binary.
+        #[cfg(unix)]
+        if let Some((path, original)) = &executable {
+            use std::os::unix::fs::MetadataExt;
+            match fs::metadata(path) {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => std::process::exit(0),
+                Ok(now) if (now.dev(), now.ino()) != (original.dev(), original.ino()) => {
+                    std::process::exit(1)
+                }
+                _ => {}
+            }
+        }
         let at = Local::now();
         let tick = at.timestamp() / 60;
         let current = if p.reminders {

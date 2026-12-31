@@ -18,35 +18,40 @@ Plan a week in columns or horizontal rows. Drag across free time to create an ev
 
 The interface starts in English. Choose Russian under **Settings → General**.
 
-## Desktop builds
+## Install
 
-Ritmera uses Rust and GPUI. Linux has been exercised locally. The Windows and macOS ports are experimental and still need native validation. [Download the latest release](https://github.com/Excezzzz/Ritmera/releases/latest) for Linux x64, Windows x64 or macOS on Apple silicon.
+Choose one file from the [latest release](https://github.com/Excezzzz/Ritmera/releases/latest). Close Ritmera before upgrading or removing it.
 
-Install Rust through rustup. The desktop crate pins its toolchain and dependencies. For development, run these commands from the repository root.
+| System | Install | Remove |
+| --- | --- | --- |
+| Arch Linux or EndeavourOS (x64) | Open the `.pkg.tar.zst` in your package manager or run `sudo pacman -U ./ritmera-*.pkg.tar.zst` | `sudo pacman -R ritmera` |
+| Debian or Ubuntu (x64, glibc 2.39+) | `sudo apt install ./ritmera_*.deb` | `sudo apt purge ritmera` |
+| Fedora (x64, glibc 2.39+) | `sudo dnf install ./ritmera-*.rpm` | `sudo dnf remove ritmera` |
+| Windows x64 | Run the `.exe` installer for your account | Settings → Apps → Installed apps → Ritmera |
+| macOS 13+ on Apple silicon | Open the `.dmg` and drag Ritmera to Applications | Move Ritmera from Applications to the Trash |
+
+Removal preserves your calendar, settings, key and backups. If you previously used the Linux source installer, run `./install-linux.sh --uninstall` from that checkout once before switching to a system package. This removes the old per-user shortcuts and service that would otherwise take precedence. Linux reminders use the systemd user session and D-Bus.
+
+Windows and macOS builds are experimental. The Windows installer is unsigned. The macOS application has an ad hoc signature and is not notarized. Your OS may block these builds.
+
+### Updates
+
+At startup Ritmera checks the latest stable release on GitHub in the background. Successful checks are cached for 24 hours. **Settings → General → Updates** checks immediately. The request sends no calendar data. To update, install the new package over the old version. Use `SHA256SUMS` to verify your download.
+
+## Build from source
+
+Extract the source `.tar.gz` and install Rust via rustup. The desktop crate pins its toolchain and dependencies. From the extracted directory run
 
 ```sh
 cd apps/desktop
-cargo run --locked --release
+cargo build --locked --release
 ```
 
-### Linux
+- **Linux** requires a C/C++ toolchain, pkg-config, OpenSSL development headers, Fontconfig, Wayland or X11, XKB and Vulkan support. From the repository root, `./packaging/linux.sh` uses nFPM and binutils to package the release build.
+- **Windows** requires Visual Studio C++ build tools, Windows SDK, Perl and NASM. Install NSIS 3 and run `./packaging/windows.ps1` from the repository root to create the installer.
+- **macOS** requires Xcode and its command line tools. From the repository root, `./packaging/macos.sh` builds the app and creates a disk image.
 
-Install a C/C++ toolchain, pkg-config, OpenSSL development headers, Fontconfig, Wayland or X11, XKB and Vulkan support. To install the application, menu entry and background service for the current user, run these commands from the repository root.
-
-```sh
-(cd apps/desktop && cargo fetch --locked)
-./install-linux.sh
-```
-
-The installer builds from the local Cargo cache. Run `./install-linux.sh --uninstall` to remove the installation and keep your profile. Background reminders and tray integration use a systemd user session and D-Bus. Tray visibility depends on the desktop environment.
-
-### Windows
-
-Use a Visual Studio developer shell with the C++ build tools, Windows SDK, Perl and NASM. Run `cargo build --release --locked` in `apps/desktop`. Launch `target/release/ritmera.exe` from its permanent location before enabling launch at login.
-
-### macOS
-
-Install Xcode and its command line tools. Run `./packaging/macos.sh` from the repository root. Extract the archive in `apps/desktop/target` and move Ritmera.app to Applications before enabling launch at login. Local builds use an ad hoc signature and are not notarized.
+Packages are written to `apps/desktop/target`.
 
 ## Data and recovery
 

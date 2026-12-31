@@ -407,7 +407,8 @@ impl Planner {
                 b.child(tr("Remind me", "Когда напомнить"))
                     .child(row().gap_1().flex_wrap().children(leads))
             })
-            .child(row().child(send));
+            .child(row().child(send))
+            .child(self.update_settings(cx));
         settings_columns("general-page", session, right)
     }
 }

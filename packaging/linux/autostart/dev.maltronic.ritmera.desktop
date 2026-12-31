@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Ritmera
+Exec=/usr/bin/ritmera --login
+Icon=dev.maltronic.ritmera
+Terminal=false

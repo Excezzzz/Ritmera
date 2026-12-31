@@ -20,11 +20,11 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libssl-dev libfontconfig1-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libasound2-dev libclang-dev
+          sudo apt-get install -y build-essential rpm pkg-config libssl-dev libfontconfig1-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev libxcb1-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libasound2-dev libclang-dev
       - name: Windows build dependencies
         if: runner.os == 'Windows'
         run: |
-          choco install nasm -y --no-progress
+          choco install nsis nasm -y --no-progress
           "C:\Program Files\NASM" >> $env:GITHUB_PATH
       - name: Build Windows executable
         if: runner.os == 'Windows'
@@ -32,20 +32,41 @@ jobs:
         run: |
           cargo build --locked --release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Compress-Archive -Path target/release/ritmera.exe,../../LICENSE,../../README.md,../../screenshots -DestinationPath target/Ritmera-Windows-x64.zip
+          & "../../packaging/windows.ps1"
+          $dir = "$env:LOCALAPPDATA\Programs\Ritmera"
+          $setup = Start-Process -FilePath "$PWD/target/Ritmera-Windows-x64.exe" -ArgumentList /S -PassThru -Wait
+          if ($setup.ExitCode -or !(Test-Path "$dir/ritmera.exe")) { throw "Install failed" }
+          $remove = Start-Process -FilePath "$dir/Uninstall.exe" -ArgumentList /S -PassThru -Wait
+          if ($remove.ExitCode -or (Test-Path $dir)) { throw "Uninstall failed" }
       - name: Bundle macOS app
         if: runner.os == 'macOS'
         run: ./packaging/macos.sh
-      - name: Build Linux executable
+      - name: Build Linux packages and source archive
         if: runner.os == 'Linux'
-        working-directory: apps/desktop
         run: |
+          cd apps/desktop
           cargo build --locked --release
-          tar -czf target/Ritmera-Linux-x64.tar.gz -C target/release ritmera -C "$GITHUB_WORKSPACE" LICENSE README.md screenshots
+          version=$(awk -F '"' '/^version = /{print $2; exit}' Cargo.toml)
+          cd ../..
+          curl -fsSL --retry 3 https://github.com/goreleaser/nfpm/releases/download/v2.49.2/nfpm_2.49.2_Linux_x86_64.tar.gz -o "$RUNNER_TEMP/nfpm.tar.gz"
+          echo "494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15  $RUNNER_TEMP/nfpm.tar.gz" | sha256sum -c
+          tar xzf "$RUNNER_TEMP/nfpm.tar.gz" -C "$RUNNER_TEMP" nfpm
+          PATH="$RUNNER_TEMP:$PATH" ./packaging/linux.sh
+          git archive --prefix="ritmera-$version/" --format=tar.gz -o "apps/desktop/target/ritmera-$version-source.tar.gz" HEAD
+          cd apps/desktop/target
+          dpkg-deb -c *.deb
+          rpm -qpl *.rpm
+          tar --zstd -tf *.pkg.tar.zst
       - uses: actions/upload-artifact@v4
         with:
           name: Ritmera-${{ matrix.os }}
-          path: apps/desktop/target/Ritmera-*
+          path: |
+            apps/desktop/target/*.deb
+            apps/desktop/target/*.rpm
+            apps/desktop/target/*.pkg.tar.zst
+            apps/desktop/target/*-source.tar.gz
+            apps/desktop/target/Ritmera-*.exe
+            apps/desktop/target/Ritmera-*.dmg
           if-no-files-found: error
 
   release:
@@ -59,36 +80,33 @@ jobs:
         with:
           path: packages
           merge-multiple: true
-      - name: Check packages and generate checksums
-        working-directory: packages
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          linux=Ritmera-Linux-x64.tar.gz
-          windows=Ritmera-Windows-x64.zip
-          mac="Ritmera-${TAG#v}-macOS-arm64.zip"
-          tar tzf "$linux" | grep -Fx ritmera
-          unzip -tq "$windows"
-          unzip -Z1 "$windows" | grep -Fx ritmera.exe
-          unzip -tq "$mac"
-          unzip -Z1 "$mac" | grep -Fx Ritmera.app/Contents/MacOS/ritmera
-          sha256sum "$linux" "$windows" "$mac" > SHA256SUMS
-      - name: Publish release
+      - name: Verify and publish
         working-directory: packages
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" --verify-tag --title "Ritmera ${TAG#v}" \
-            --notes 'Plan your week in columns or rows, schedule tasks by dragging them onto the calendar, and keep notes for each day. Includes local backups and iCalendar import and export.
+          version=${TAG#v}
+          files=(*.deb *.rpm *.pkg.tar.zst "ritmera-$version-source.tar.gz" Ritmera-Windows-x64.exe "Ritmera-$version-macOS-arm64.dmg")
+          test "${#files[@]}" = 6
+          for file in "${files[@]}"; do test -s "$file"; done
+          tar tzf "ritmera-$version-source.tar.gz" | grep -Fx "ritmera-$version/apps/desktop/Cargo.lock"
+          sha256sum "${files[@]}" > SHA256SUMS
+          gh release create "$TAG" --verify-tag --title "Ritmera $version" \
+            --notes 'Plan your week, schedule tasks and keep daily notes in one calendar. Ritmera checks GitHub for updates. You choose when to install them.
 
           ![Ritmera weekly calendar](https://raw.githubusercontent.com/Excezzzz/Ritmera/'"$TAG"'/screenshots/columns.png)
 
-          **Downloads**
-          - Linux x64 — extract the tar archive and run `./ritmera`. For desktop integration and the background service, see the README.
-          - Windows x64 (experimental) — extract the ZIP and run `ritmera.exe`.
-          - macOS Apple silicon (experimental) — move `Ritmera.app` to Applications.
+          | Platform | Download |
+          | --- | --- |
+          | Arch Linux and EndeavourOS | `.pkg.tar.zst` |
+          | Debian and Ubuntu | `.deb` |
+          | Fedora | `.rpm` |
+          | Windows x64 | `.exe` installer |
+          | macOS 13+ on Apple silicon | `.dmg` |
 
-          The Windows executable is unsigned. The macOS app is ad hoc signed and has not been notarized. SHA256SUMS contains checksums for all three downloads.' \
-            Ritmera-*.zip Ritmera-*.tar.gz SHA256SUMS
+          Linux packages target x86-64. Windows and macOS builds are experimental. The Windows installer is unsigned and the macOS app is ad hoc signed without notarization.
+
+          Use the source tarball to build from source. SHA256SUMS covers all six files.' \
+            "${files[@]}" SHA256SUMS

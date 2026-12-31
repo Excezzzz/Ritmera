@@ -1,0 +1,64 @@
+name: ritmera
+arch: amd64
+platform: linux
+version: "@version@"
+release: "1"
+maintainer: Maltronic
+homepage: https://github.com/Excezzzz/Ritmera
+description: Desktop calendar and task planner
+license: AGPL-3.0-only
+section: utils
+
+contents:
+  - src: apps/desktop/target/release/ritmera
+    dst: /usr/bin/ritmera
+    file_info:
+      mode: 0755
+  - src: packaging/linux/dev.maltronic.ritmera.desktop
+    dst: /usr/share/applications/dev.maltronic.ritmera.desktop
+  - src: apps/desktop/assets/dev.maltronic.ritmera.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/dev.maltronic.ritmera.svg
+  - src: "@stage@/ritmera-background.service"
+    dst: /usr/lib/systemd/user/ritmera-background.service
+  - src: packaging/linux/autostart/dev.maltronic.ritmera.desktop
+    dst: /etc/xdg/autostart/dev.maltronic.ritmera.desktop
+  - src: LICENSE
+    dst: /usr/share/licenses/ritmera/LICENSE
+
+overrides:
+  deb:
+    depends:
+      - libc6 (>= @glibc@)
+      - libgcc-s1
+      - libssl@crypto@
+      - libxcb1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libwayland-client0
+      - libfontconfig1
+      - libvulkan1
+      - systemd
+  rpm:
+    depends:
+      - glibc >= @glibc@
+      - libgcc
+      - libcrypto.so.@crypto@()(64bit)
+      - libxcb
+      - libxkbcommon
+      - libxkbcommon-x11
+      - libwayland-client
+      - fontconfig
+      - vulkan-loader
+      - systemd
+  archlinux:
+    depends:
+      - glibc>=@glibc@
+      - libgcc_s.so=1-64
+      - libcrypto.so=@crypto@-64
+      - libxcb
+      - libxkbcommon
+      - libxkbcommon-x11
+      - wayland
+      - fontconfig
+      - vulkan-icd-loader
+      - systemd

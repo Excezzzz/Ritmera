@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Ritmera
+GenericName=Personal planner
+GenericName[ru]=Персональный планировщик
+Comment=Calendar, tasks and notes
+Comment[ru]=Календарь, задачи и заметки
+Exec=/usr/bin/ritmera
+Icon=dev.maltronic.ritmera
+StartupWMClass=dev.maltronic.ritmera
+Terminal=false
+Categories=Office;Calendar;ProjectManagement;
+Keywords=calendar;tasks;planner;календарь;задачи;планировщик;
